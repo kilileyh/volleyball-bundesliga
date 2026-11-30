@@ -1,8 +1,9 @@
-pandas
-pyreadr
-matplotlib
-seaborn
-scipy
-scikit-learn
-streamlit
-langchain-groq
+matplotlib==3.11.2
+pandas==3.1.1
+pyreadr==0.5.9
+scikit-learn==1.9.1
+scipy==1.18.1
+seaborn==0.13.2
+streamlit==1.67.0
+langchain-google-genai==4.5.2
+langchain-groq==1.2.1

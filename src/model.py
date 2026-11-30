@@ -1,4 +1,5 @@
 """Machine learning models that explain match outcomes from team skill rates."""
+
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -9,17 +10,27 @@ from sklearn.preprocessing import StandardScaler
 
 from src.prepare_data import DATA
 
-FEATURES = ["ace_rate", "serve_error_rate",
-            "positive_reception_rate", "reception_error_rate",
-            "attack_kill_rate", "attack_error_rate", "attack_blocked_rate",
-            "blocks_per_set"]
+FEATURES = [
+    "ace_rate",
+    "serve_error_rate",
+    "positive_reception_rate",
+    "reception_error_rate",
+    "attack_kill_rate",
+    "attack_error_rate",
+    "attack_blocked_rate",
+    "blocks_per_set",
+]
 
 
 def match_groups(team_matches):
     """Return one ID per match, so both teams of a match always stay in the same split."""
-    return (team_matches["season_id"].astype(str) + "_"
-            + team_matches["league_gender"] + "_"
-            + team_matches["match_id"].astype(str))
+    return (
+        team_matches["season_id"].astype(str)
+        + "_"
+        + team_matches["league_gender"]
+        + "_"
+        + team_matches["match_id"].astype(str)
+    )
 
 
 def make_logistic_regression():
@@ -42,11 +53,13 @@ def compare_models(team_matches):
     rows = []
     for name, model in models.items():
         scores = cross_val_score(model, X, y, groups=groups, cv=cv, scoring="accuracy")
-        rows.append({
-            "model": name,
-            "mean_accuracy": scores.mean(),
-            "std_accuracy": scores.std(),
-        })
+        rows.append(
+            {
+                "model": name,
+                "mean_accuracy": scores.mean(),
+                "std_accuracy": scores.std(),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -71,9 +84,14 @@ def league_coefficients(team_matches):
     for gender in ["Men", "Women"]:
         league = team_matches[team_matches["league_gender"] == gender]
         model = make_logistic_regression()
-        scores = cross_val_score(model, league[FEATURES], league["win"],
-                                 groups=match_groups(league), cv=GroupKFold(n_splits=5),
-                                 scoring="accuracy")
+        scores = cross_val_score(
+            model,
+            league[FEATURES],
+            league["win"],
+            groups=match_groups(league),
+            cv=GroupKFold(n_splits=5),
+            scoring="accuracy",
+        )
         accuracy[gender] = scores.mean()
         model.fit(league[FEATURES], league["win"])
         coefficients[gender] = model[-1].coef_[0]

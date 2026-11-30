@@ -1,15 +1,16 @@
 """Streamlit report: How winners and losers differ in the German Volleyball Bundesliga."""
+
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 import streamlit as st
-
-from src.load_data import convert_rda_to_csv
-from src.prepare_data import DATA, RATE_COLS, aggregate_team_stats, build_match_pairs, build_team_matches
-from src.analysis import league_comparison, paired_tests
 from sklearn.metrics import ConfusionMatrixDisplay
-from src.model import compare_models, holdout_confusion_matrix, league_coefficients
+
+from src.analysis import league_comparison, paired_tests
 from src.llm import build_facts, generate_summary
+from src.load_data import convert_rda_to_csv
+from src.model import compare_models, holdout_confusion_matrix, league_coefficients
+from src.prepare_data import DATA, RATE_COLS, aggregate_team_stats, build_match_pairs, build_team_matches
 
 st.set_page_config(page_title="Winners vs. Losers – Volleyball Bundesliga")
 
@@ -40,7 +41,10 @@ def load_data():
     team_matches["result"] = team_matches["win"].map({1: "Winner", 0: "Loser"})
     return team_matches, match_pairs
 
+
 team_matches, match_pairs = load_data()
+
+
 @st.cache_data
 def run_tests(match_pairs):
     """Paired tests (winners vs. losers) and league comparison (men vs. women)."""
@@ -48,6 +52,7 @@ def run_tests(match_pairs):
 
 
 tests, comparison = run_tests(match_pairs)
+
 
 @st.cache_data
 def run_models(team_matches):
@@ -57,6 +62,7 @@ def run_models(team_matches):
 
 
 model_scores, conf_matrix, coef_table, league_accuracy = run_models(team_matches)
+
 
 def get_secret(name, default=None):
     """Read a value from .streamlit/secrets.toml; return the default if there is no secrets file."""
@@ -70,6 +76,7 @@ def get_secret(name, default=None):
 def ai_summary(facts, provider, api_key, model):
     """Cached call to the language model, so the summary is generated only once."""
     return generate_summary(facts, provider, api_key, model)
+
 
 st.title("Winners vs. Losers in the German Volleyball Bundesliga")
 st.markdown(
@@ -100,17 +107,19 @@ st.markdown(
 )
 
 st.subheader("Cleaning steps")
-cleaning = pd.DataFrame({
-    "Step": [
-        "Player statistics (raw)",
-        "Remove duplicate player rows",
-        "Sum players to team level",
-        "Join with match results (season, league, match ID, team ID)",
-        "Remove matches with incomplete statistics",
-        "Winner and loser side by side (one row per match)",
-    ],
-    "Rows": [32755, 32751, 3356, 3356, 3350, 1675],
-})
+cleaning = pd.DataFrame(
+    {
+        "Step": [
+            "Player statistics (raw)",
+            "Remove duplicate player rows",
+            "Sum players to team level",
+            "Join with match results (season, league, match ID, team ID)",
+            "Remove matches with incomplete statistics",
+            "Winner and loser side by side (one row per match)",
+        ],
+        "Rows": [32755, 32751, 3356, 3356, 3350, 1675],
+    }
+)
 cleaning["Rows"] = cleaning["Rows"].map("{:,}".format)
 st.table(cleaning.set_index("Step"))
 st.markdown(
@@ -123,25 +132,48 @@ st.markdown(
 
 st.subheader("Skill rates")
 st.markdown(
-    "Counts depend on match length (a 3:2 has more rallies than a 3:0), so all skills are "
-    "compared as rates."
+    "Counts depend on match length (a 3:2 has more rallies than a 3:0), so all skills are compared as rates."
 )
-rates = pd.DataFrame({
-    "Skill": ["Serving", "Serving",
-              "Receiving", "Receiving", "Receiving",
-              "Attacking", "Attacking", "Attacking", "Attacking",
-              "Blocking"],
-    "Rate": ["Ace rate", "Serve error rate",
-             "Positive reception rate", "Perfect reception rate", "Reception error rate",
-             "Attack kill rate", "Attack error rate", "Attack blocked rate", "Attack efficiency",
-             "Blocks per set"],
-    "Definition": ["aces / serves", "serve errors / serves",
-                   "positive receptions / receptions", "perfect receptions / receptions",
-                   "reception errors / receptions",
-                   "attack points / attacks", "attack errors / attacks",
-                   "blocked attacks / attacks", "(points − errors − blocked) / attacks",
-                   "block points / sets played"],
-})
+rates = pd.DataFrame(
+    {
+        "Skill": [
+            "Serving",
+            "Serving",
+            "Receiving",
+            "Receiving",
+            "Receiving",
+            "Attacking",
+            "Attacking",
+            "Attacking",
+            "Attacking",
+            "Blocking",
+        ],
+        "Rate": [
+            "Ace rate",
+            "Serve error rate",
+            "Positive reception rate",
+            "Perfect reception rate",
+            "Reception error rate",
+            "Attack kill rate",
+            "Attack error rate",
+            "Attack blocked rate",
+            "Attack efficiency",
+            "Blocks per set",
+        ],
+        "Definition": [
+            "aces / serves",
+            "serve errors / serves",
+            "positive receptions / receptions",
+            "perfect receptions / receptions",
+            "reception errors / receptions",
+            "attack points / attacks",
+            "attack errors / attacks",
+            "blocked attacks / attacks",
+            "(points − errors − blocked) / attacks",
+            "block points / sets played",
+        ],
+    }
+)
 st.table(rates.set_index("Skill"))
 
 # ---------- 3. Exploratory Analysis ----------
@@ -159,8 +191,15 @@ st.markdown(
 st.subheader("Winners vs. losers by league")
 fig, axes = plt.subplots(2, 5, figsize=(18, 7))
 for ax, col in zip(axes.flat, RATE_COLS):
-    sns.boxplot(data=team_matches, x="result", y=col, hue="league_gender",
-                order=["Loser", "Winner"], legend=(col == RATE_COLS[0]), ax=ax)
+    sns.boxplot(
+        data=team_matches,
+        x="result",
+        y=col,
+        hue="league_gender",
+        order=["Loser", "Winner"],
+        legend=(col == RATE_COLS[0]),
+        ax=ax,
+    )
     ax.set_title(LABELS[col])
     ax.set_xlabel("")
     ax.set_ylabel("")
@@ -179,8 +218,7 @@ fig, axes = plt.subplots(1, 2, figsize=(16, 7))
 for ax, gender in zip(axes, ["Men", "Women"]):
     league = team_matches[team_matches["league_gender"] == gender]
     corr = league[RATE_COLS].corr().rename(index=LABELS, columns=LABELS)
-    sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm", center=0,
-                vmin=-1, vmax=1, cbar=False, ax=ax)
+    sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm", center=0, vmin=-1, vmax=1, cbar=False, ax=ax)
     ax.set_title(gender)
 fig.tight_layout()
 st.pyplot(fig)
@@ -222,20 +260,21 @@ st.markdown(
 )
 
 st.subheader("Do the differences vary between leagues?")
-league_table = pd.DataFrame({
-    "Skill": comparison["skill"].map(LABELS),
-    "Gap men": comparison["men_mean_diff"].round(3),
-    "Gap women": comparison["women_mean_diff"].round(3),
-    "p (Bonferroni)": comparison["p_bonferroni"].map("{:.4f}".format),
-    "Significant": comparison["significant"].map({True: "Yes", False: "No"}),
-})
+league_table = pd.DataFrame(
+    {
+        "Skill": comparison["skill"].map(LABELS),
+        "Gap men": comparison["men_mean_diff"].round(3),
+        "Gap women": comparison["women_mean_diff"].round(3),
+        "p (Bonferroni)": comparison["p_bonferroni"].map("{:.4f}".format),
+        "Significant": comparison["significant"].map({True: "Yes", False: "No"}),
+    }
+)
 st.table(league_table.set_index("Skill"))
 st.markdown(
     "Welch t-tests compare the winner–loser gaps between the leagues. Four differences remain "
     "significant after Bonferroni correction, all with larger gaps for men: positive and perfect "
     "reception, blocked attacks and attack efficiency. The serving gap is the same in both leagues."
 )
-
 
 
 # ---------- 5. Machine Learning ----------
@@ -252,13 +291,17 @@ st.subheader("Model performance")
 lr = model_scores.iloc[0]
 rf = model_scores.iloc[1]
 col1, col2, col3 = st.columns(3)
-col1.metric("Logistic regression", f"{lr['mean_accuracy']:.1%}", f"± {lr['std_accuracy']:.1%}", delta_color="off")
+col1.metric(
+    "Logistic regression", f"{lr['mean_accuracy']:.1%}", f"± {lr['std_accuracy']:.1%}", delta_color="off"
+)
 col2.metric("Random forest", f"{rf['mean_accuracy']:.1%}", f"± {rf['std_accuracy']:.1%}", delta_color="off")
 col3.metric("Random guessing", "50.0%")
 st.caption("Accuracy from grouped 5-fold cross-validation (mean ± standard deviation across folds).")
 
 fig, ax = plt.subplots(figsize=(4, 3.5))
-ConfusionMatrixDisplay(conf_matrix, display_labels=["Loser", "Winner"]).plot(ax=ax, cmap="Blues", colorbar=False)
+ConfusionMatrixDisplay(conf_matrix, display_labels=["Loser", "Winner"]).plot(
+    ax=ax, cmap="Blues", colorbar=False
+)
 ax.set_title("Logistic regression, test set (20% of matches)")
 fig.tight_layout()
 st.pyplot(fig, width="content")
@@ -309,14 +352,19 @@ else:
     try:
         summary = ai_summary(facts, provider, api_key, get_secret("LLM_MODEL"))
         with st.container(border=True):
-            st.caption(f"AI-generated summary ({provider_name} via LangChain). It interprets the results above and may contain errors.")
+            st.caption(
+                f"AI-generated summary ({provider_name} via LangChain). "
+                "It interprets the results above and may contain errors."
+            )
             st.markdown(summary)
     except Exception as error:
-        st.warning(f"The AI summary could not be generated ({type(error).__name__}). Please check the API key and quota.")
+        st.warning(
+            f"The AI summary could not be generated ({type(error).__name__}). "
+            "Please check the API key and quota."
+        )
 
 with st.expander("Information sent to the model"):
     st.code(facts, language=None, wrap_lines=True)
-
 
 
 # ---------- 7. Conclusion ----------

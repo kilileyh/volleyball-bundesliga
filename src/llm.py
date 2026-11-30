@@ -43,7 +43,8 @@ def build_facts(tests, comparison, model_scores, coef_table, league_accuracy, n_
     for league in ["Men", "Women"]:
         top = tests[tests["league"] == league].sort_values("abs_d", ascending=False)
         ranking = ", ".join(
-        f"{row.skill} (d = {row.cohens_d:.2f}, {effect_size_label(row.cohens_d)})" for row in top.itertuples()
+            f"{row.skill} (d = {row.cohens_d:.2f}, {effect_size_label(row.cohens_d)})"
+            for row in top.itertuples()
         )
         lines.append(f"- {league}: effect sizes of winner-loser differences, largest first: {ranking}.")
 
@@ -74,11 +75,14 @@ def make_llm(provider, api_key, model=None):
     model = model or DEFAULT_MODELS[provider]
     if provider == "groq":
         from langchain_groq import ChatGroq
+
         return ChatGroq(model=model, api_key=api_key, temperature=0.2, max_retries=2, timeout=60)
     if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(model=model, google_api_key=api_key, temperature=0.2,
-                                      max_retries=2, timeout=60)
+
+        return ChatGoogleGenerativeAI(
+            model=model, google_api_key=api_key, temperature=0.2, max_retries=2, timeout=60
+        )
     raise ValueError(f"Unknown provider: {provider}")
 
 

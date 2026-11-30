@@ -1,5 +1,7 @@
 """Build the analysis datasets (team level and winner-loser pairs) from the processed CSV files."""
+
 from pathlib import Path
+
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,15 +11,33 @@ MATCH_KEYS = ["season_id", "league_gender", "match_id"]
 TEAM_KEYS = MATCH_KEYS + ["team_id"]
 PLAYER_KEYS = TEAM_KEYS + ["player_id"]
 
-COUNT_COLS = ["serv_tot", "serv_err", "serv_pt",
-              "rec_tot", "rec_err", "rec_pos_n", "rec_per_n",
-              "att_tot", "att_err", "att_blo", "att_pt",
-              "blo_pt"]
+COUNT_COLS = [
+    "serv_tot",
+    "serv_err",
+    "serv_pt",
+    "rec_tot",
+    "rec_err",
+    "rec_pos_n",
+    "rec_per_n",
+    "att_tot",
+    "att_err",
+    "att_blo",
+    "att_pt",
+    "blo_pt",
+]
 
-RATE_COLS = ["ace_rate", "serve_error_rate",
-             "positive_reception_rate", "perfect_reception_rate", "reception_error_rate",
-             "attack_kill_rate", "attack_error_rate", "attack_blocked_rate", "attack_efficiency",
-             "blocks_per_set"]
+RATE_COLS = [
+    "ace_rate",
+    "serve_error_rate",
+    "positive_reception_rate",
+    "perfect_reception_rate",
+    "reception_error_rate",
+    "attack_kill_rate",
+    "attack_error_rate",
+    "attack_blocked_rate",
+    "attack_efficiency",
+    "blocks_per_set",
+]
 
 
 def aggregate_team_stats(matchstats):
