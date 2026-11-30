@@ -64,7 +64,9 @@ def build_facts(tests, comparison, model_scores, coef_table, league_accuracy, n_
         f"- Separate models: men {league_accuracy['Men']:.1%}, women {league_accuracy['Women']:.1%} accuracy."
     )
     coef_text = "; ".join(
-        f"{skill}: men {row['Men']:.2f}, women {row['Women']:.2f}" for skill, row in coef_table.iterrows()
+        f"{skill}: men {row['Men']:.2f}, women {row['Women']:.2f} "
+        f"(stronger for {'men' if abs(row['Men']) > abs(row['Women']) else 'women'})"
+        for skill, row in coef_table.iterrows()
     )
     lines.append(f"- Standardized logistic regression coefficients: {coef_text}.")
     return "\n".join(lines)

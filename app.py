@@ -183,7 +183,7 @@ st.subheader("Average skill rates")
 overview = team_matches.groupby("result")[RATE_COLS].mean().T
 overview["Difference"] = overview["Winner"] - overview["Loser"]
 overview.index = overview.index.map(LABELS)
-st.table(overview.round(3))
+st.table(overview.map("{:.3f}".format))
 st.markdown(
     "Winners are better than losers in all ten skill rates: higher success rates and lower error "
     "rates. The largest gap is in attacking (attack efficiency 0.32 vs. 0.19), the smallest in serving."
@@ -304,7 +304,9 @@ ConfusionMatrixDisplay(conf_matrix, display_labels=["Loser", "Winner"]).plot(
 )
 ax.set_title("Logistic regression, test set (20% of matches)")
 fig.tight_layout()
-st.pyplot(fig, width="content")
+left, _ = st.columns([2, 3])
+with left:
+    st.pyplot(fig)
 plt.close(fig)
 st.markdown(
     "Both models classify about 85% of teams correctly, and the errors are balanced between winners "
