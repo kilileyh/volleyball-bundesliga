@@ -9,6 +9,7 @@ from src.prepare_data import DATA, RATE_COLS, aggregate_team_stats, build_match_
 from src.analysis import league_comparison, paired_tests
 from sklearn.metrics import ConfusionMatrixDisplay
 from src.model import compare_models, holdout_confusion_matrix, league_coefficients
+from src.llm import build_facts, generate_summary
 
 st.set_page_config(page_title="Winners vs. Losers – Volleyball Bundesliga")
 
@@ -57,6 +58,18 @@ def run_models(team_matches):
 
 model_scores, conf_matrix, coef_table, league_accuracy = run_models(team_matches)
 
+def get_secret(name, default=None):
+    """Read a value from .streamlit/secrets.toml; return the default if there is no secrets file."""
+    try:
+        return st.secrets.get(name, default)
+    except FileNotFoundError:
+        return default
+
+
+@st.cache_data(show_spinner="The AI is writing the summary...")
+def ai_summary(facts, provider, api_key, model):
+    """Cached call to the language model, so the summary is generated only once."""
+    return generate_summary(facts, provider, api_key, model)
 
 st.title("Winners vs. Losers in the German Volleyball Bundesliga")
 st.markdown(
@@ -276,5 +289,34 @@ st.markdown(
     "but hardly for women (0.08): once attacking is known, reception mainly matters through the attack "
     "it enables, and more so in the men's league."
 )
+
+
+# ---------- 6. AI Summary ----------
 st.header("6. AI Summary")
+provider = get_secret("LLM_PROVIDER", "groq")
+provider_name = {"groq": "Groq", "gemini": "Google Gemini"}.get(provider, provider)
+st.markdown(
+    "To make the results accessible to coaches, the computed results (not the raw data) are passed to "
+    f"a large language model ({provider_name}, via LangChain), which writes a plain-language summary. "
+    "The model only receives the numbers shown above and is instructed not to add statistics of its own."
+)
+facts = build_facts(tests, comparison, model_scores, coef_table, league_accuracy, len(match_pairs))
+api_key = get_secret("LLM_API_KEY")
+
+if api_key is None:
+    st.info("No API key found. Add `LLM_API_KEY` to `.streamlit/secrets.toml` to generate the AI summary.")
+else:
+    try:
+        summary = ai_summary(facts, provider, api_key, get_secret("LLM_MODEL"))
+        with st.container(border=True):
+            st.caption(f"AI-generated summary ({provider_name} via LangChain). It interprets the results above and may contain errors.")
+            st.markdown(summary)
+    except Exception as error:
+        st.warning(f"The AI summary could not be generated ({type(error).__name__}). Please check the API key and quota.")
+
+with st.expander("Information sent to the model"):
+    st.code(facts, language=None, wrap_lines=True)
+
+
+
 st.header("7. Conclusion")
