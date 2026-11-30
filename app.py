@@ -319,4 +319,38 @@ with st.expander("Information sent to the model"):
 
 
 
+# ---------- 7. Conclusion ----------
 st.header("7. Conclusion")
+
+st.markdown("""
+**Which skills separate winners from losers?**
+Winners are better than losers in every skill, in both leagues. Attacking makes by far the
+largest difference (large effects), followed by blocking (medium effects). Serving and receiving
+show smaller differences. A logistic regression using only the skill rates identifies the winner
+in about 85% of cases, and a more complex random forest does not improve on this.
+
+**Do the differences vary between leagues?**
+Yes, mainly in reception. The winners' reception advantage is about twice as large in the men's
+league, and reception still adds information there once attacking is known. In the women's
+league, reception matters mainly through the attack it enables, and serving plays a relatively
+larger role. Attack efficiency and blocked attacks also separate winners more strongly among men,
+while the serving gap is the same in both leagues.
+""")
+
+st.subheader("Limitations")
+st.markdown("""
+- The statistics describe a match after it was played, so they show associations, not causes.
+- Opponent strength, home advantage and in-match momentum are not taken into account.
+- The data covers six seasons (2013/14 to 2018/19) of the German Bundesliga only.
+- A few matches with missing or clearly incomplete statistics had to be excluded.
+""")
+
+st.subheader("Code and data")
+st.markdown(
+    "The full code (data pipeline, notebooks, statistical tests, models and this report) is available "
+    "on GitHub: [github.com/kilileyh/volleyball-bundesliga](https://github.com/kilileyh/volleyball-bundesliga)"
+)
+st.caption(
+    "Data: volleystat R package (CC0). Analysis in Python with pandas, SciPy, scikit-learn, "
+    "Streamlit and LangChain."
+)
