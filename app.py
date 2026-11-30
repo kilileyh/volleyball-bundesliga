@@ -6,6 +6,7 @@ import streamlit as st
 
 from src.load_data import convert_rda_to_csv
 from src.prepare_data import DATA, RATE_COLS, aggregate_team_stats, build_match_pairs, build_team_matches
+from src.analysis import league_comparison, paired_tests
 
 st.set_page_config(page_title="Winners vs. Losers – Volleyball Bundesliga")
 
@@ -38,6 +39,13 @@ def load_data():
 
 
 team_matches, match_pairs = load_data()
+@st.cache_data
+def run_tests(match_pairs):
+    """Paired tests (winners vs. losers) and league comparison (men vs. women)."""
+    return paired_tests(match_pairs), league_comparison(match_pairs)
+
+
+tests, comparison = run_tests(match_pairs)
 
 
 st.title("Winners vs. Losers in the German Volleyball Bundesliga")
@@ -121,7 +129,10 @@ overview = team_matches.groupby("result")[RATE_COLS].mean().T
 overview["Difference"] = overview["Winner"] - overview["Loser"]
 overview.index = overview.index.map(LABELS)
 st.table(overview.round(3))
-
+st.markdown(
+    "Winners are better than losers in all ten skill rates: higher success rates and lower error "
+    "rates. The largest gap is in attacking (attack efficiency 0.32 vs. 0.19), the smallest in serving."
+)
 st.subheader("Winners vs. losers by league")
 fig, axes = plt.subplots(2, 5, figsize=(18, 7))
 for ax, col in zip(axes.flat, RATE_COLS):
@@ -134,6 +145,11 @@ axes.flat[0].legend(title="League")
 fig.tight_layout()
 st.pyplot(fig)
 plt.close(fig)
+st.markdown(
+    "The leagues play differently: men have higher attack and reception rates but more serve errors, "
+    "women have more aces. Within both leagues, winners and losers are separated most clearly by "
+    "attacking, while the serving and receiving boxes overlap strongly."
+)
 
 st.subheader("Correlations between skill rates")
 fig, axes = plt.subplots(1, 2, figsize=(16, 7))
@@ -146,8 +162,59 @@ for ax, gender in zip(axes, ["Men", "Women"]):
 fig.tight_layout()
 st.pyplot(fig)
 plt.close(fig)
+st.markdown(
+    "Attack kill rate and attack efficiency are almost identical (r ≈ 0.9), because efficiency is "
+    "calculated from kills. Reception is linked to attacking (a good pass enables a good attack), "
+    "and this link is stronger in the men's league. Serving is nearly independent of the other skills."
+)
 
+
+# ---------- 4. Statistical Tests ----------
 st.header("4. Statistical Tests")
+
+st.subheader("Which skills separate winners from losers?")
+st.markdown(
+    "For each skill, a paired t-test compares the winner and the loser of the same match, so match "
+    "conditions are held constant. With 1,675 matches even small differences are significant, so the "
+    "effect size (Cohen's d) shows how large each difference is: 0.2 small, 0.5 medium, 0.8 large."
+)
+tests["Skill"] = tests["skill"].map(LABELS)
+order = tests[tests["league"] == "Men"].sort_values("abs_d", ascending=False)["Skill"]
+
+fig, ax = plt.subplots(figsize=(9, 6))
+sns.barplot(data=tests, x="abs_d", y="Skill", hue="league", order=order, ax=ax)
+for threshold in [0.2, 0.5, 0.8]:
+    ax.axvline(threshold, color="grey", linestyle="--", linewidth=0.8)
+ax.set_xlabel("Effect size |Cohen's d|")
+ax.set_ylabel("")
+ax.legend(title="League")
+fig.tight_layout()
+st.pyplot(fig)
+plt.close(fig)
+st.markdown(
+    "All 20 differences are significant, also after Bonferroni correction. Attacking separates winners "
+    "and losers most in both leagues (large effects, d > 1), followed by blocking. The biggest league "
+    "difference is reception: a medium effect for men, but only a small one for women, where serving "
+    "matters more than reception."
+)
+
+st.subheader("Do the differences vary between leagues?")
+league_table = pd.DataFrame({
+    "Skill": comparison["skill"].map(LABELS),
+    "Gap men": comparison["men_mean_diff"].round(3),
+    "Gap women": comparison["women_mean_diff"].round(3),
+    "p (Bonferroni)": comparison["p_bonferroni"].map("{:.4f}".format),
+    "Significant": comparison["significant"].map({True: "Yes", False: "No"}),
+})
+st.table(league_table.set_index("Skill"))
+st.markdown(
+    "Welch t-tests compare the winner–loser gaps between the leagues. Four differences remain "
+    "significant after Bonferroni correction, all with larger gaps for men: positive and perfect "
+    "reception, blocked attacks and attack efficiency. The serving gap is the same in both leagues."
+)
+
+
+
 st.header("5. Machine Learning")
 st.header("6. AI Summary")
 st.header("7. Conclusion")
