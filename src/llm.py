@@ -16,12 +16,24 @@ Write a short summary (about 200 words) in English with these parts, using Markd
 
 Rules:
 - Use only the numbers and facts given below. Do not invent statistics.
-- Explain effect sizes in plain words (small, medium, large) instead of only giving numbers.
+- Use the effect size labels given in brackets (small, medium, large). Do not reclassify them.
 - Present practical advice as suggestions, not as proven causes.
 
 Results:
 {facts}
 """
+
+
+def effect_size_label(d):
+    """Classify Cohen's d as negligible, small, medium or large."""
+    d = abs(d)
+    if d >= 0.8:
+        return "large"
+    if d >= 0.5:
+        return "medium"
+    if d >= 0.2:
+        return "small"
+    return "negligible"
 
 
 def build_facts(tests, comparison, model_scores, coef_table, league_accuracy, n_matches):
@@ -30,7 +42,9 @@ def build_facts(tests, comparison, model_scores, coef_table, league_accuracy, n_
 
     for league in ["Men", "Women"]:
         top = tests[tests["league"] == league].sort_values("abs_d", ascending=False)
-        ranking = ", ".join(f"{row.skill} (d = {row.cohens_d:.2f})" for row in top.itertuples())
+        ranking = ", ".join(
+        f"{row.skill} (d = {row.cohens_d:.2f}, {effect_size_label(row.cohens_d)})" for row in top.itertuples()
+        )
         lines.append(f"- {league}: effect sizes of winner-loser differences, largest first: {ranking}.")
 
     significant = comparison[comparison["significant"]]["skill"].tolist()
