@@ -7,6 +7,8 @@ import streamlit as st
 from src.load_data import convert_rda_to_csv
 from src.prepare_data import DATA, RATE_COLS, aggregate_team_stats, build_match_pairs, build_team_matches
 from src.analysis import league_comparison, paired_tests
+from sklearn.metrics import ConfusionMatrixDisplay
+from src.model import compare_models, holdout_confusion_matrix, league_coefficients
 
 st.set_page_config(page_title="Winners vs. Losers – Volleyball Bundesliga")
 
@@ -37,7 +39,6 @@ def load_data():
     team_matches["result"] = team_matches["win"].map({1: "Winner", 0: "Loser"})
     return team_matches, match_pairs
 
-
 team_matches, match_pairs = load_data()
 @st.cache_data
 def run_tests(match_pairs):
@@ -46,6 +47,15 @@ def run_tests(match_pairs):
 
 
 tests, comparison = run_tests(match_pairs)
+
+@st.cache_data
+def run_models(team_matches):
+    """Model comparison, confusion matrix and league-specific coefficients."""
+    coef_table, league_accuracy = league_coefficients(team_matches)
+    return compare_models(team_matches), holdout_confusion_matrix(team_matches), coef_table, league_accuracy
+
+
+model_scores, conf_matrix, coef_table, league_accuracy = run_models(team_matches)
 
 
 st.title("Winners vs. Losers in the German Volleyball Bundesliga")
@@ -215,6 +225,56 @@ st.markdown(
 
 
 
+# ---------- 5. Machine Learning ----------
 st.header("5. Machine Learning")
+st.markdown(
+    "A logistic regression and a random forest predict whether a team won from its eight skill rates "
+    "(attack efficiency and perfect reception are left out because they duplicate other rates). "
+    "Both teams of a match are always kept in the same training or test fold, so the model cannot "
+    "learn from the opponent of a test match. The model explains results after a match; it does not "
+    "forecast matches in advance."
+)
+
+st.subheader("Model performance")
+lr = model_scores.iloc[0]
+rf = model_scores.iloc[1]
+col1, col2, col3 = st.columns(3)
+col1.metric("Logistic regression", f"{lr['mean_accuracy']:.1%}", f"± {lr['std_accuracy']:.1%}", delta_color="off")
+col2.metric("Random forest", f"{rf['mean_accuracy']:.1%}", f"± {rf['std_accuracy']:.1%}", delta_color="off")
+col3.metric("Random guessing", "50.0%")
+st.caption("Accuracy from grouped 5-fold cross-validation (mean ± standard deviation across folds).")
+
+fig, ax = plt.subplots(figsize=(4, 3.5))
+ConfusionMatrixDisplay(conf_matrix, display_labels=["Loser", "Winner"]).plot(ax=ax, cmap="Blues", colorbar=False)
+ax.set_title("Logistic regression, test set (20% of matches)")
+fig.tight_layout()
+st.pyplot(fig, width="content")
+plt.close(fig)
+st.markdown(
+    "Both models classify about 85% of teams correctly, and the errors are balanced between winners "
+    "and losers. The random forest is not better, so the simpler and more interpretable logistic "
+    "regression is used to explain which skills matter."
+)
+
+st.subheader("Which skills matter when all are considered together?")
+coefs = coef_table.rename(index=LABELS).reset_index(names="Skill")
+coefs = coefs.melt(id_vars="Skill", var_name="League", value_name="Coefficient")
+order = coef_table.rename(index=LABELS)["Men"].sort_values(ascending=False).index
+
+fig, ax = plt.subplots(figsize=(9, 5))
+sns.barplot(data=coefs, x="Coefficient", y="Skill", hue="League", order=order, ax=ax)
+ax.axvline(0, color="black", linewidth=0.8)
+ax.set_xlabel("Standardized coefficient (positive = higher chance of winning)")
+ax.set_ylabel("")
+fig.tight_layout()
+st.pyplot(fig)
+plt.close(fig)
+st.markdown(
+    f"Separate models per league reach {league_accuracy['Men']:.0%} accuracy for men and "
+    f"{league_accuracy['Women']:.0%} for women. In both leagues, attack kill rate has the largest "
+    "effect, followed by blocks and aces. Positive reception adds information for men (coefficient 0.47) "
+    "but hardly for women (0.08): once attacking is known, reception mainly matters through the attack "
+    "it enables, and more so in the men's league."
+)
 st.header("6. AI Summary")
 st.header("7. Conclusion")
